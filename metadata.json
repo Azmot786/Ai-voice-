@@ -1,0 +1,6 @@
+{
+  "name": "AI Voice",
+  "description": "Create expressive AI voices from text in Hindi, English, and more with customizable voice styles, playback, and sharing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

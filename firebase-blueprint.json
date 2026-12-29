@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user's AI Voice studio defaults and appearance preferences (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown in the Studio profile card."
+        },
+        "defaultCharacterKey": {
+          "type": "string",
+          "description": "Selected default character key from CharacterCatalog (e.g. hi_02)."
+        },
+        "defaultLanguageCode": {
+          "type": "string",
+          "description": "Selected default BCP-47 language code (e.g. hi-IN, bn-IN, en-US)."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["DARK", "LIGHT", "SYSTEM"],
+          "description": "User appearance theme preference."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "defaultCharacterKey",
+        "defaultLanguageCode",
+        "themeMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudScript": {
+      "title": "CloudScript",
+      "description": "Cloud-synced voiceover script metadata backed up for the authenticated user. Audio WAV binaries remain local on device.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short display title derived from the script text (1-100 chars)."
+        },
+        "scriptText": {
+          "type": "string",
+          "description": "Full script or multi-speaker transcript (1-20000 chars)."
+        },
+        "voiceId": {
+          "type": "string",
+          "description": "Gemini TTS voice ID or Multi (N) label (1-64 chars)."
+        },
+        "characterKey": {
+          "type": "string",
+          "description": "CharacterCatalog key corresponding to the chosen persona (0-64 chars)."
+        },
+        "languageCode": {
+          "type": "string",
+          "description": "BCP-47 language code (e.g. hi-IN, bn-IN, en-US)."
+        },
+        "styleId": {
+          "type": "string",
+          "description": "Style preset ID (e.g. natural, excited, storyteller)."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Generated audio duration in milliseconds."
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "Generated WAV file size in bytes."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the user favorited this script."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "scriptText",
+        "voiceId",
+        "characterKey",
+        "languageCode",
+        "styleId",
+        "durationMs",
+        "fileSizeBytes",
+        "favorite",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user studio profile and preferences document."
+    },
+    "/users/{userId}/scripts/{scriptId}": {
+      "schema": { "$ref": "#/entities/CloudScript" },
+      "description": "Private subcollection of cloud-synced voiceover script metadata owned by userId."
+    }
+  }
+}

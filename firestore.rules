@@ -1,0 +1,156 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared hardened helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string &&
+             data.displayName.size() <= 80 &&
+             data.defaultCharacterKey is string &&
+             data.defaultCharacterKey.size() <= 64 &&
+             data.defaultLanguageCode is string &&
+             data.defaultLanguageCode.size() <= 20 &&
+             data.themeMode is string &&
+             data.themeMode in ['DARK', 'LIGHT', 'SYSTEM'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidCloudScript(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 100 &&
+             data.scriptText is string &&
+             data.scriptText.size() >= 1 &&
+             data.scriptText.size() <= 20000 &&
+             data.voiceId is string &&
+             data.voiceId.size() >= 1 &&
+             data.voiceId.size() <= 64 &&
+             data.characterKey is string &&
+             data.characterKey.size() <= 64 &&
+             data.languageCode is string &&
+             data.languageCode.size() >= 2 &&
+             data.languageCode.size() <= 20 &&
+             data.styleId is string &&
+             data.styleId.size() >= 1 &&
+             data.styleId.size() <= 40 &&
+             data.durationMs is int &&
+             data.durationMs >= 0 &&
+             data.durationMs <= 86400000 &&
+             data.fileSizeBytes is int &&
+             data.fileSizeBytes >= 0 &&
+             data.fileSizeBytes <= 200000000 &&
+             data.favorite is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // ---- Private User Profile & Studio Preferences ----
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'defaultCharacterKey',
+                         'defaultLanguageCode', 'themeMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'defaultCharacterKey',
+                         'defaultLanguageCode', 'themeMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidUserProfile(incoming()) &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'defaultCharacterKey', 'defaultLanguageCode',
+                         'themeMode', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+      // ---- Private Cloud-Synced Voiceover Scripts ----
+      match /scripts/{scriptId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(scriptId) && isOwner(userId);
+        // Subcollection ownership is enforced by the {userId} wildcard (never inspect resource.data here).
+        allow list: if isSignedIn() && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(scriptId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'scriptText', 'voiceId', 'characterKey',
+                           'languageCode', 'styleId', 'durationMs', 'fileSizeBytes',
+                           'favorite', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'scriptText', 'voiceId', 'characterKey',
+                           'languageCode', 'styleId', 'durationMs', 'fileSizeBytes',
+                           'favorite', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCloudScript(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidCloudScript(incoming()) &&
+                         isValidId(userId) &&
+                         isValidId(scriptId) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['favorite', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'scriptText', 'voiceId', 'characterKey',
+                             'languageCode', 'styleId', 'durationMs', 'fileSizeBytes',
+                             'favorite', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(scriptId) && isOwner(userId);
+      }
+    }
+  }
+}
